@@ -1,0 +1,167 @@
+# Shared test, lint and build jobs, called by ci.yml and release.yml.
+name: Checks
+
+on:
+  workflow_call:
+    outputs:
+      version:
+        description: Plugin version from package/metadata.json
+        value: ${{ jobs.build.outputs.version }}
+      archive:
+        description: File name of the installable archive in the "package" artifact
+        value: ${{ jobs.build.outputs.archive }}
+
+permissions:
+  contents: read
+
+# Explicit bash enables pipefail, so failures inside `cmd | tee log` are not hidden.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Unit and package tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Colour, time-of-day and weather logic
+        run: node tests/sky.test.js
+
+      - name: Package consistency
+        run: node tests/package.test.js
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint GitHub workflows (actionlint)
+        run: >-
+          docker run --rm --volume "$PWD:/repo" --workdir /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+
+      - name: Validate package metadata and settings schema
+        run: |
+          python3 -m json.tool package/metadata.json > /dev/null
+          python3 -c 'import sys, xml.etree.ElementTree as ET; ET.parse(sys.argv[1])' package/contents/config/main.xml
+
+      - name: Install QML lint tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qt6-declarative-dev-tools
+          echo /usr/lib/qt6/bin >> "$GITHUB_PATH"
+
+      # Advisory: Plasma's own QML modules are not installable on the runner,
+      # so their imports cannot be resolved and warnings do not fail the job.
+      - name: QML lint (advisory)
+        run: |
+          qmllint package/contents/ui/*.qml dev/preview.qml 2>&1 | tee qmllint.log || true
+          warnings=$(grep -c '^Warning' qmllint.log || true)
+          echo "::notice title=qmllint::${warnings} advisory warning(s); see the step log"
+
+  build:
+    name: Build package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      archive: ${{ steps.meta.outputs.archive }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Ubuntu 24.04 ships Qt 6.4. Shader packs compiled by an older Qt load in
+      # every newer Qt, so this produces the most compatible release archive.
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            just zip qt6-shader-baker \
+            qml-qt6 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml-workerscript \
+            qt6-qpa-plugins xvfb xauth libgl1-mesa-dri imagemagick
+
+      - name: Build installable archive
+        run: just package
+
+      - name: Read package metadata
+        id: meta
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("package/metadata.json"))["KPlugin"]["Version"])')
+          archive=$(basename "$(ls dist/*.zip)")
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "archive=${archive}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Package"
+            echo
+            echo "| Version | Archive | SHA-256 |"
+            echo "|---|---|---|"
+            echo "| ${version} | \`${archive}\` | \`$(sha256sum "dist/${archive}" | cut -d' ' -f1)\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check archive contents
+        run: |
+          listing=$(unzip -Z1 "dist/${ARCHIVE}")
+          for f in metadata.json contents/ui/main.qml contents/ui/config.qml contents/config/main.xml \
+                   contents/shaders/wave.vert.qsb contents/shaders/wave.frag.qsb \
+                   contents/shaders/background.frag.qsb contents/shaders/particles.frag.qsb; do
+            grep -qxF "$f" <<< "$listing" || { echo "::error::${f} missing from archive"; exit 1; }
+          done
+        env:
+          ARCHIVE: ${{ steps.meta.outputs.archive }}
+
+      # Renders a frame with the compiled shaders on Mesa's software OpenGL and
+      # fails on QML/shader errors or a blank image.
+      - name: Render smoke test
+        run: |
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x720x24" \
+            just screenshot build/screenshot.png 2>&1 | tee build/render.log
+          if grep -E '\.qml:[0-9]+|ShaderEffect|\.qsb' build/render.log; then
+            echo "::error::QML or shader errors while rendering (see log above)"
+            exit 1
+          fi
+          spread=$(convert build/screenshot.png -colorspace Gray -format '%[fx:standard_deviation]' info:)
+          echo "Rendered frame grey-level standard deviation: ${spread}"
+          awk -v s="${spread}" 'BEGIN { exit !(s > 0.02) }' || { echo "::error::Rendered frame is blank"; exit 1; }
+        env:
+          QT_QPA_PLATFORM: xcb
+          QSG_RHI_BACKEND: opengl
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          QT_FORCE_STDERR_LOGGING: "1"
+
+      - name: Upload installable archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: dist/${{ steps.meta.outputs.archive }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload rendered frame
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot
+          path: |
+            build/screenshot.png
+            build/render.log
+          if-no-files-found: ignore
+          retention-days: 7

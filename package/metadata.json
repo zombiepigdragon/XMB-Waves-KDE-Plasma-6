@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "XMB Waves contributors"
+            }
+        ],
+        "Category": "",
+        "Description": "Animated PlayStation 3 XMB-style waves that follow the month, time of day and weather",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "plasma.wallpaper.xmbwaves",
+        "License": "MIT",
+        "Name": "XMB Waves",
+        "Version": "1.0.0",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

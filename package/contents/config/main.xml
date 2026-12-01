@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <!-- Colours -->
+    <entry name="ColorMode" type="Int">
+      <label>0: monthly PS3 colours, 1: fixed month, 2: system accent colour, 3: custom colour</label>
+      <default>0</default>
+    </entry>
+    <entry name="FixedMonth" type="Int">
+      <label>Month preset used when ColorMode is 1 (1-12)</label>
+      <default>1</default>
+    </entry>
+    <entry name="CustomColor" type="Color">
+      <label>Base colour used when ColorMode is 3</label>
+      <default>#2559b3</default>
+    </entry>
+
+    <!-- Time of day -->
+    <entry name="DayNightMode" type="Int">
+      <label>0: follow system day/night schedule, 1: sun position at a location, 2: fixed times, 3: always day, 4: always night</label>
+      <default>0</default>
+    </entry>
+    <entry name="Latitude" type="Double">
+      <label>Latitude in decimal degrees</label>
+      <default>0</default>
+    </entry>
+    <entry name="Longitude" type="Double">
+      <label>Longitude in decimal degrees</label>
+      <default>0</default>
+    </entry>
+    <entry name="SunriseMinutes" type="Int">
+      <label>Sunrise, in minutes after midnight</label>
+      <default>390</default>
+    </entry>
+    <entry name="SunsetMinutes" type="Int">
+      <label>Sunset, in minutes after midnight</label>
+      <default>1110</default>
+    </entry>
+    <entry name="NightSpeed" type="Int">
+      <label>Animation speed at night, percent of daytime speed</label>
+      <default>60</default>
+    </entry>
+    <entry name="TwilightWarmth" type="Int">
+      <label>Warm tint at sunrise and sunset, percent</label>
+      <default>30</default>
+    </entry>
+
+    <!-- Weather -->
+    <entry name="WeatherMode" type="Int">
+      <label>0: off, 1: KDE weather service, 2: manual</label>
+      <default>0</default>
+    </entry>
+    <entry name="WeatherSource" type="String">
+      <label>KDE weather engine source (provider|weather|place|extra)</label>
+      <default></default>
+    </entry>
+    <entry name="WeatherPlace" type="String">
+      <label>Display name of the weather station</label>
+      <default></default>
+    </entry>
+    <entry name="ManualWeather" type="Int">
+      <label>0 clear, 1 partly cloudy, 2 cloudy, 3 fog, 4 rain, 5 storm, 6 snow</label>
+      <default>0</default>
+    </entry>
+    <entry name="WeatherInfluence" type="Int">
+      <label>How strongly weather changes the scene, percent</label>
+      <default>100</default>
+    </entry>
+    <entry name="WeatherLocationFallback" type="Bool">
+      <label>Use the weather station's coordinates for the sun position when no system schedule is available</label>
+      <default>true</default>
+    </entry>
+
+    <!-- Animation -->
+    <entry name="Speed" type="Int">
+      <label>Animation speed, percent</label>
+      <default>100</default>
+    </entry>
+    <entry name="WaveHeight" type="Int">
+      <label>Wave height, percent</label>
+      <default>100</default>
+    </entry>
+    <entry name="WaveOpacity" type="Int">
+      <label>Wave opacity, percent</label>
+      <default>70</default>
+    </entry>
+    <entry name="ShowSparkles" type="Bool">
+      <label>Show sparkles</label>
+      <default>true</default>
+    </entry>
+    <entry name="SparkleAmount" type="Int">
+      <label>Sparkle density, percent</label>
+      <default>75</default>
+    </entry>
+
+    <!-- Performance -->
+    <entry name="FrameRate" type="Int">
+      <label>Frame rate limit in frames per second; 0 follows the display refresh rate</label>
+      <default>30</default>
+    </entry>
+    <entry name="PauseMode" type="Int">
+      <label>0: never pause, 1: pause while a maximized or full screen window covers this screen, 2: pause while any window is open on this screen</label>
+      <default>1</default>
+    </entry>
+    <entry name="BatteryMode" type="Int">
+      <label>On battery power - 0: no change, 1: limit to 15 fps, 2: pause</label>
+      <default>1</default>
+    </entry>
+    <entry name="RespectAnimationSpeed" type="Bool">
+      <label>Pause when global animations are disabled (reduced motion)</label>
+      <default>true</default>
+    </entry>
+    <entry name="WaveDetail" type="Int">
+      <label>Wave mesh detail - 0: low, 1: normal, 2: high</label>
+      <default>1</default>
+    </entry>
+    <entry name="Antialiasing" type="Bool">
+      <label>Multisample antialiasing for the waves</label>
+      <default>false</default>
+    </entry>
+    <entry name="ProvideAccentColor" type="Bool">
+      <label>Offer a colour to Plasma's "Accent colour from wallpaper"</label>
+      <default>true</default>
+    </entry>
+  </group>
+</kcfg>

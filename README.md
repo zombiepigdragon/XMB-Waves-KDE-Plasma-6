@@ -1,5 +1,8 @@
 # XMB Waves — KDE Plasma 6 wallpaper
 
+[![CI](https://github.com/zombiepigdragon/XMB-Waves-KDE-Plasma-6/actions/workflows/ci.yml/badge.svg)](https://github.com/zombiepigdragon/XMB-Waves-KDE-Plasma-6/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/zombiepigdragon/XMB-Waves-KDE-Plasma-6?sort=semver)](https://github.com/zombiepigdragon/XMB-Waves-KDE-Plasma-6/releases/latest)
+
 An animated desktop wallpaper for KDE Plasma 6 in the style of the PlayStation 3
 "XMB" (XrossMediaBar) home screen: a soft, glowing ribbon of waves drifting
 across a coloured gradient, with faint sparkles around it.
@@ -18,7 +21,7 @@ recreation), moved entirely onto the GPU and wired into Plasma.
 - [How the look changes](#how-the-look-changes): month, time of day, weather
 - [Requirements](#requirements)
 - [Building](#building)
-- [Installing](#installing), including on a different machine
+- [Installing](#installing), from a release download or your own build
 - [Settings](#settings)
 - [Performance](#performance)
 - [Development](#development)
@@ -187,12 +190,23 @@ This compiles the shaders and writes the installable archive to
 | `just uninstall` | Remove the wallpaper for the current user |
 | `just reload` | Restart plasmashell (picks up an upgraded version) |
 | `just preview` | Open the scene in a standalone window, no Plasma needed |
-| `just test` | Unit tests for the colour, time and weather logic, plus advisory QML lint |
+| `just test` | Unit and package consistency tests, plus advisory QML lint |
+| `just screenshot [file]` | Render one frame to an image (used by CI; needs a display or `xvfb-run`) |
 | `just clean` | Delete `build/` and `dist/` |
 
 Run `just` on its own to list them.
 
 ## Installing
+
+### From a release (no build tools needed)
+
+1. Download `plasma.wallpaper.xmbwaves-<version>.zip` from the
+   [latest release](https://github.com/zombiepigdragon/XMB-Waves-KDE-Plasma-6/releases/latest).
+2. Optionally verify it: `sha256sum -c SHA256SUMS` (also attached to the
+   release), or `gh attestation verify <zip> --repo zombiepigdragon/XMB-Waves-KDE-Plasma-6`. The
+   attestation proves it was built by this repository's GitHub workflow.
+3. Install it as described in step 3 of
+   [On a different machine](#on-a-different-machine) below.
 
 ### On the same machine
 
@@ -319,7 +333,8 @@ package/                  The Plasma package (copied into build/package/)
                             Optional integrations, each loaded on demand
 shaders/                  GLSL sources; `just build` compiles them to .qsb
 dev/preview.qml           Standalone preview window
-tests/sky.test.js         Unit tests for Sky.js (node)
+tests/                    Unit tests (Sky.js) and package consistency tests (node)
+.github/                  CI, release workflows and Dependabot configuration
 docs/                     Images used by this README
 ```
 
@@ -330,6 +345,39 @@ weather, **Space** to pause and **Q** to quit. Options such as
 `--screenshot out.png` saves a single frame.
 
 To try a changed build on the desktop: `just install && just reload`.
+
+### Continuous integration and releases
+
+GitHub Actions (`.github/workflows/`) runs on every push and pull request:
+
+- **Tests:** `tests/sky.test.js` and `tests/package.test.js` (settings schema,
+  settings page, `main.qml` and shaders agree with each other).
+- **Lint:** actionlint for the workflows; `metadata.json` and `main.xml`
+  validity; advisory `qmllint`.
+- **Build:** `just package` on Ubuntu 24.04, an archive contents check, and a
+  render smoke test that draws a frame with the compiled shaders on software
+  OpenGL. The archive and rendered frame are uploaded as workflow artifacts.
+
+The release archive is built with Ubuntu 24.04's Qt 6.4 on purpose: shaders
+compiled by an older Qt load in every newer Qt, so one archive works on every
+Plasma 6 release.
+
+To publish a release:
+
+1. Bump `"Version"` in `package/metadata.json` and commit.
+2. Tag the commit with the same version and push the tag:
+
+   ```sh
+   git tag -a v1.2.3 -m "XMB Waves 1.2.3"
+   git push origin v1.2.3
+   ```
+
+   A tag with a suffix (e.g. `v1.2.3-rc.1`) makes a pre-release.
+
+The release workflow reruns all checks and refuses tags that don't match the
+package version. It then publishes the archive with a `SHA256SUMS` file and a
+signed build-provenance attestation. Archives are reproducible: building the
+same commit again gives a byte-identical zip.
 
 ## Troubleshooting
 
